@@ -1,0 +1,12 @@
+Flask
+Flask-SQLAlchemy
+Flask-Migrate
+Flask-Login
+Flask-WTF
+Flask-Limiter
+psycopg[binary]
+python-dotenv
+argon2-cffi
+email-validator
+gunicorn
+pytest
