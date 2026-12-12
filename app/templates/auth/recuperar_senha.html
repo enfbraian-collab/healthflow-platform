@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Recuperar senha | HealthFlow</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/auth/password_reset.css') }}">
+</head>
+
+<body>
+
+    <main class="reset-container">
+
+        <section class="reset-card">
+
+            <div class="brand">
+                <div class="brand-logo">HF</div>
+                <span>HealthFlow</span>
+            </div>
+
+            <div class="reset-header">
+
+                <div class="reset-icon">
+                    <svg width="30" height="30"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.7">
+                        <rect x="3" y="5"
+                              width="18" height="14" rx="2"/>
+                        <path d="m3 7 9 6 9-6"/>
+                    </svg>
+                </div>
+
+                <h1>Esqueceu sua senha?</h1>
+
+                <p>
+                    Informe o e-mail cadastrado na plataforma
+                    para receber as instruções de recuperação.
+                </p>
+
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endwith %}
+
+            <form method="POST"
+                  action="{{ url_for('auth.recuperar_senha') }}">
+
+                {{ form.hidden_tag() }}
+
+                <div class="form-group">
+
+                    {{ form.email.label }}
+
+                    {{ form.email(
+                        class_="form-control",
+                        placeholder="seu@email.com",
+                        autocomplete="email"
+                    ) }}
+
+                    {% for error in form.email.errors %}
+                        <span class="field-error">
+                            {{ error }}
+                        </span>
+                    {% endfor %}
+
+                </div>
+
+                {{ form.submit(class_="btn-primary") }}
+
+            </form>
+
+            <div class="back-link">
+                <a href="{{ url_for('auth.login') }}">
+                    ← Voltar ao login
+                </a>
+            </div>
+
+            <div class="security-footer">
+                Ambiente seguro e protegido
+            </div>
+
+        </section>
+
+        <footer class="page-footer">
+            © 2026 HealthFlow. Todos os direitos reservados.
+        </footer>
+
+    </main>
+
+</body>
+</html>

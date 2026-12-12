@@ -37,6 +37,7 @@ class AuthService:
                 select(Usuario)
                 .where(func.lower(Usuario.email) == email)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
 
             usuario = db.session.execute(

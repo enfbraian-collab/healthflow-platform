@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="referrer" content="no-referrer">
+
+    <title>Redefinir senha | HealthFlow</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/auth/password_reset.css') }}">
+</head>
+
+<body>
+
+    <main class="reset-container">
+
+        <section class="reset-card">
+
+            <div class="brand">
+                <div class="brand-logo">HF</div>
+                <span>HealthFlow</span>
+            </div>
+
+            <div class="reset-header">
+
+                <div class="reset-icon">
+                    <svg width="30" height="30"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.7">
+                        <rect x="4" y="10"
+                              width="16" height="11" rx="2"/>
+                        <path d="M8 10V6a4 4 0 0 1 8 0v4"/>
+                        <path d="M12 14v3"/>
+                    </svg>
+                </div>
+
+                <h1>Crie uma nova senha</h1>
+
+                <p>
+                    Defina uma nova senha para acessar
+                    sua conta com segurança.
+                </p>
+
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endwith %}
+
+            {% if token_valido %}
+
+                <form method="POST"
+                      action="{{ url_for('auth.redefinir_senha', token=token) }}">
+
+                    {{ form.hidden_tag() }}
+
+                    <div class="form-group">
+
+                        {{ form.nova_senha.label }}
+
+                        <div class="password-wrapper">
+
+                            {{ form.nova_senha(
+                                class_="form-control",
+                                placeholder="Digite sua nova senha",
+                                autocomplete="new-password"
+                            ) }}
+
+                            <button type="button"
+                                    class="toggle-password"
+                                    data-target="nova_senha"
+                                    aria-label="Mostrar nova senha"
+                                    aria-pressed="false">
+                                Mostrar
+                            </button>
+
+                        </div>
+
+                        {% for error in form.nova_senha.errors %}
+                            <span class="field-error">
+                                {{ error }}
+                            </span>
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="form-group">
+
+                        {{ form.confirmar_senha.label }}
+
+                        <div class="password-wrapper">
+
+                            {{ form.confirmar_senha(
+                                class_="form-control",
+                                placeholder="Confirme sua nova senha",
+                                autocomplete="new-password"
+                            ) }}
+
+                            <button type="button"
+                                    class="toggle-password"
+                                    data-target="confirmar_senha"
+                                    aria-label="Mostrar confirmação de senha"
+                                    aria-pressed="false">
+                                Mostrar
+                            </button>
+
+                        </div>
+
+                        {% for error in form.confirmar_senha.errors %}
+                            <span class="field-error">
+                                {{ error }}
+                            </span>
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="password-rules">
+
+                        <strong>Requisitos de segurança</strong>
+
+                        <ul>
+                            <li>Mínimo de 12 caracteres.</li>
+                            <li>As duas senhas devem coincidir.</li>
+                            <li>Evite senhas fáceis de adivinhar.</li>
+                        </ul>
+
+                    </div>
+
+                    {{ form.submit(class_="btn-primary") }}
+
+                </form>
+
+            {% else %}
+
+                <div class="alert alert-warning" role="alert">
+                    Este link é inválido, expirou ou já foi utilizado.
+                    Solicite um novo link de recuperação.
+                </div>
+
+                <a class="btn-primary"
+                   href="{{ url_for('auth.recuperar_senha') }}">
+                    Solicitar novo link
+                </a>
+
+            {% endif %}
+
+            <div class="back-link">
+                <a href="{{ url_for('auth.login') }}">
+                    ← Voltar ao login
+                </a>
+            </div>
+
+            <div class="security-footer">
+                Ambiente seguro e protegido
+            </div>
+
+        </section>
+
+        <footer class="page-footer">
+            © 2026 HealthFlow. Todos os direitos reservados.
+        </footer>
+
+    </main>
+
+    <script>
+        document.querySelectorAll(".toggle-password")
+            .forEach(button => {
+
+                button.addEventListener("click", () => {
+
+                    const input = document.getElementById(
+                        button.dataset.target
+                    );
+
+                    const mostrar = input.type === "password";
+
+                    input.type = mostrar
+                        ? "text"
+                        : "password";
+
+                    button.textContent = mostrar
+                        ? "Ocultar"
+                        : "Mostrar";
+
+                    button.setAttribute(
+                        "aria-pressed",
+                        String(mostrar)
+                    );
+
+                    button.setAttribute(
+                        "aria-label",
+                        mostrar ? "Ocultar senha" : "Mostrar senha"
+                    );
+
+                });
+
+            });
+    </script>
+
+</body>
+</html>

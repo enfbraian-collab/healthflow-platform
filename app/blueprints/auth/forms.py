@@ -9,9 +9,14 @@ from wtforms import (
 from wtforms.validators import (
     DataRequired,
     Email,
-    Length
+    Length,
+    EqualTo
 )
 
+
+# ==================================================
+# LOGIN
+# ==================================================
 
 class LoginForm(FlaskForm):
 
@@ -40,4 +45,69 @@ class LoginForm(FlaskForm):
 
     submit = SubmitField(
         "Entrar na plataforma"
+    )
+
+
+# ==================================================
+# SOLICITACAO DE RECUPERACAO
+# ==================================================
+
+class PasswordResetRequestForm(FlaskForm):
+
+    email = StringField(
+        "E-mail",
+        validators=[
+            DataRequired(
+                message="Informe seu e-mail."
+            ),
+            Email(
+                message="Informe um e-mail válido."
+            ),
+            Length(max=254)
+        ]
+    )
+
+    submit = SubmitField(
+        "Enviar link de recuperação"
+    )
+
+
+# ==================================================
+# REDEFINICAO DE SENHA
+# ==================================================
+
+class PasswordResetForm(FlaskForm):
+
+    nova_senha = PasswordField(
+        "Nova senha",
+        validators=[
+            DataRequired(
+                message="Informe a nova senha."
+            ),
+            Length(
+                min=12,
+                max=1024,
+                message=(
+                    "A senha deve possuir entre "
+                    "12 e 1024 caracteres."
+                )
+            )
+        ]
+    )
+
+    confirmar_senha = PasswordField(
+        "Confirmar nova senha",
+        validators=[
+            DataRequired(
+                message="Confirme sua nova senha."
+            ),
+            EqualTo(
+                "nova_senha",
+                message="As senhas não coincidem."
+            )
+        ]
+    )
+
+    submit = SubmitField(
+        "Redefinir senha"
     )
