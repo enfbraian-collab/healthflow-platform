@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>HealthFlow | Acesso</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static',
+          filename='css/auth/login.css') }}">
+
+</head>
+
+<body>
+
+    <main class="login-container">
+
+        <section class="brand-panel">
+
+            <div class="brand">
+                <span class="brand-symbol">HF</span>
+                <span>HealthFlow</span>
+            </div>
+
+            <div class="brand-content">
+
+                <span class="eyebrow">
+                    HEALTHFLOW PLATFORM
+                </span>
+
+                <h1>Sua gestão.<br>Conectada.</h1>
+
+                <p>
+                    Tecnologia, inteligência e eficiência
+                    para transformar a gestão do seu negócio.
+                </p>
+
+                <ul class="benefits">
+                    <li>Gestão integrada</li>
+                    <li>Inteligência de dados</li>
+                    <li>Segurança e privacidade</li>
+                </ul>
+
+            </div>
+
+            <footer>
+                HealthFlow Platform © 2026
+            </footer>
+
+        </section>
+
+        <section class="login-panel">
+
+            <div class="login-content">
+
+                <div class="mobile-brand">
+                    HealthFlow
+                </div>
+
+                <h2>Bem-vindo!</h2>
+
+                <p class="subtitle">
+                    Acesse sua conta para continuar.
+                </p>
+
+                {% with messages =
+                    get_flashed_messages(with_categories=true) %}
+
+                    {% for category, message in messages %}
+
+                        <div class="alert" role="alert">
+                            {{ message }}
+                        </div>
+
+                    {% endfor %}
+
+                {% endwith %}
+
+                <form method="POST"
+                      action="{{ url_for('auth.login') }}">
+
+                    {{ form.hidden_tag() }}
+
+                    <div class="form-group">
+
+                        {{ form.email.label }}
+
+                        {{ form.email(
+                            placeholder="Seu e-mail",
+                            autocomplete="username"
+                        ) }}
+
+                        {% for error in form.email.errors %}
+                            <span class="error">{{ error }}</span>
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="form-group">
+
+                        {{ form.senha.label }}
+
+                        <div class="password-wrapper">
+
+                            {{ form.senha(
+                                placeholder="Sua senha",
+                                autocomplete="current-password"
+                            ) }}
+
+                            <button type="button"
+                                    class="toggle-password"
+                                    id="togglePassword"
+                                    aria-label="Mostrar senha"
+                                    aria-pressed="false">
+                                Mostrar
+                            </button>
+
+                        </div>
+
+                        {% for error in form.senha.errors %}
+                            <span class="error">{{ error }}</span>
+                        {% endfor %}
+
+                    </div>
+
+                    <div class="forgot-password">
+
+                        <a href="{{ url_for('auth.recuperar_senha') }}">
+                            Esqueci minha senha
+                        </a>
+
+                    </div>
+
+                    {{ form.submit(class_="btn-login") }}
+
+                </form>
+
+                <div class="security-info">
+                    Ambiente seguro
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+
+        const button = document.getElementById("togglePassword");
+        const password = document.getElementById("senha");
+
+        button.addEventListener("click", function () {
+
+            const mostrar = password.type === "password";
+
+            password.type = mostrar ? "text" : "password";
+
+            button.textContent = mostrar ? "Ocultar" : "Mostrar";
+
+            button.setAttribute(
+                "aria-label",
+                mostrar ? "Ocultar senha" : "Mostrar senha"
+            );
+
+            button.setAttribute(
+                "aria-pressed",
+                String(mostrar)
+            );
+
+        });
+
+    </script>
+
+</body>
+
+</html>

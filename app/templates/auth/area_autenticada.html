@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>HealthFlow | Área autenticada</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/auth/login.css') }}">
+</head>
+
+<body>
+
+    <main class="login-panel" style="min-height: 100vh;">
+
+        <div class="login-content">
+
+            <div style="color: #16877c; font-weight: 700;
+                        font-size: 24px; margin-bottom: 30px;">
+                HealthFlow Platform
+            </div>
+
+            <h2>Bem-vindo, {{ current_user.nome.split()[0] }}!</h2>
+
+            <p class="subtitle">
+                Sua autenticação foi realizada com sucesso.
+            </p>
+
+            <div style="background: #f1f5f9; padding: 24px;
+                        border-radius: 12px; line-height: 2;
+                        margin-bottom: 30px;">
+
+                <strong>Usuário:</strong>
+                {{ current_user.nome }}
+
+                <br>
+
+                <strong>E-mail:</strong>
+                {{ current_user.email }}
+
+                <br>
+
+                <strong>Perfil:</strong>
+                {{ "ROOT" if current_user.is_root else "USUÁRIO" }}
+
+                <br>
+
+                <strong>Status:</strong>
+                <span style="color: #16877c;">
+                    Autenticado
+                </span>
+
+            </div>
+
+            <form method="POST"
+                  action="{{ url_for('auth.logout') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <button type="submit" class="btn-login">
+                    Encerrar sessão
+                </button>
+
+            </form>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

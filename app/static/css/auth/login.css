@@ -1,0 +1,294 @@
+:root {
+    --primary: #102b3c;
+    --secondary: #16877c;
+    --accent: #51d6be;
+    --text: #172b3a;
+    --muted: #64748b;
+    --border: #dce3e9;
+    --white: #ffffff;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--text);
+    background: var(--white);
+}
+
+.login-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+/* Painel institucional */
+
+.brand-panel {
+    background: linear-gradient(
+        145deg,
+        #102b3c,
+        #153f50
+    );
+
+    color: white;
+    padding: clamp(32px, 5vw, 80px);
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 48px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.brand-symbol {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--accent);
+    color: var(--primary);
+    font-size: 20px;
+}
+
+.eyebrow {
+    color: var(--accent);
+    font-size: 12px;
+    letter-spacing: 3px;
+    font-weight: 600;
+}
+
+.brand-content h1 {
+    font-size: clamp(36px, 4vw, 64px);
+    line-height: 1.12;
+    margin: 22px 0;
+    letter-spacing: -2px;
+}
+
+.brand-content p {
+    color: #b9cdd6;
+    font-size: 17px;
+    line-height: 1.7;
+    max-width: 460px;
+}
+
+.benefits {
+    list-style: none;
+    margin-top: 36px;
+    padding-top: 28px;
+    border-top: 1px solid #345363;
+}
+
+.benefits li {
+    margin-bottom: 18px;
+    color: #e0edf0;
+}
+
+.benefits li::before {
+    content: "\2713";
+    color: var(--accent);
+    margin-right: 12px;
+    font-weight: bold;
+}
+
+.brand-panel footer {
+    color: #94aab8;
+    font-size: 13px;
+}
+
+/* Painel de autenticação */
+
+.login-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 32px;
+}
+
+.login-content {
+    width: 100%;
+    max-width: 420px;
+}
+
+.login-content h2 {
+    font-size: 36px;
+    letter-spacing: -1px;
+    color: var(--primary);
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: var(--muted);
+    margin-bottom: 36px;
+    line-height: 1.5;
+}
+
+.form-group {
+    margin-bottom: 24px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 9px;
+}
+
+.form-group input {
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-size: 16px;
+    color: var(--text);
+    background: #fff;
+    transition: border-color 0.2s,
+                box-shadow 0.2s;
+}
+
+.form-group input:focus {
+    outline: none;
+    border-color: var(--secondary);
+    box-shadow: 0 0 0 3px #16877c18;
+}
+
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper input {
+    padding-right: 90px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    padding: 8px;
+}
+
+.forgot-password {
+    text-align: right;
+    margin-bottom: 26px;
+}
+
+.forgot-password a {
+    color: var(--secondary);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.forgot-password a:hover {
+    text-decoration: underline;
+}
+
+.btn-login {
+    width: 100%;
+    min-height: 54px;
+    background: var(--secondary);
+    color: white;
+    border: none;
+    border-radius: 9px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.btn-login:hover {
+    background: #116d64;
+}
+
+button:focus-visible,
+a:focus-visible,
+.btn-login:focus-visible {
+    outline: 3px solid #16877c;
+    outline-offset: 3px;
+}
+
+.security-info {
+    text-align: center;
+    margin-top: 30px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.alert {
+    padding: 14px;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.error {
+    display: block;
+    color: #b91c1c;
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+.mobile-brand {
+    display: none;
+}
+
+/* Tablets e celulares */
+
+@media (max-width: 900px) {
+
+    .login-container {
+        grid-template-columns: 1fr;
+    }
+
+    .brand-panel {
+        display: none;
+    }
+
+    .login-panel {
+        min-height: 100dvh;
+        padding: 32px 24px;
+    }
+
+    .mobile-brand {
+        display: block;
+        color: var(--secondary);
+        font-size: 26px;
+        font-weight: 700;
+        margin-bottom: 48px;
+    }
+
+}
+
+@media (max-width: 400px) {
+
+    .login-panel {
+        padding: 24px 20px;
+    }
+
+    .login-content h2 {
+        font-size: 30px;
+    }
+
+}
