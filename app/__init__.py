@@ -67,9 +67,11 @@ def create_app(config_class=Config):
     # Importação dos Blueprints
     from app.blueprints.main import main_bp
     from app.blueprints.auth import auth_bp
+    from app.blueprints.admin import admin_bp
 
     # Registro dos Blueprints
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
 
     return app

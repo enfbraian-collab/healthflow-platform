@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 
+from uuid import UUID
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
@@ -10,6 +11,10 @@ from app.extensions import db
 
 
 class SessionService:
+
+    # ==================================================
+    # GERACAO DE TOKEN
+    # ==================================================
 
     @staticmethod
     def gerar_token():
@@ -21,6 +26,53 @@ class SessionService:
             token.encode("utf-8")
         ).hexdigest()
 
+    @staticmethod
+    def normalizar_uuid(valor):
+
+        try:
+            return UUID(str(valor))
+
+        except (ValueError, TypeError, AttributeError):
+            return None
+
+    # ==================================================
+    # CONTEXTO RLS DO USUARIO
+    # ==================================================
+
+    @staticmethod
+    def definir_contexto_usuario(conn, usuario_id):
+
+        conn.execute(
+            text("""
+                SELECT set_config(
+                    'app.usuario_id',
+                    :usuario_id,
+                    TRUE
+                )
+            """),
+            {"usuario_id": str(usuario_id)}
+        )
+
+    # ==================================================
+    # LIMITE DE INATIVIDADE
+    # ==================================================
+
+    @staticmethod
+    def limite_inatividade():
+
+        timeout = current_app.config.get(
+            "SESSION_IDLE_TIMEOUT_MINUTES", 30
+        )
+
+        return (
+            datetime.now(timezone.utc)
+            - timedelta(minutes=timeout)
+        )
+
+    # ==================================================
+    # CRIAR SESSAO
+    # ==================================================
+
     @classmethod
     def criar_sessao(
         cls,
@@ -29,6 +81,21 @@ class SessionService:
         endereco_ip=None,
         user_agent=None
     ):
+
+        usuario_id = cls.normalizar_uuid(usuario_id)
+
+        if usuario_id is None:
+            raise ValueError("Usuario invalido.")
+
+        # Toda sessao nasce sem tenant.
+        # A selecao ocorre exclusivamente pelo metodo
+        # vincular_tenant.
+
+        if tenant_id is not None:
+            raise ValueError(
+                "Crie a sessao sem tenant e utilize "
+                "vincular_tenant."
+            )
 
         token = cls.gerar_token()
         token_hash = cls.gerar_hash_token(token)
@@ -52,31 +119,42 @@ class SessionService:
                 ultimo_acesso_em,
                 expira_em
             )
-            VALUES (
-                :usuario_id,
-                :tenant_id,
+            SELECT
+                u.id,
+                NULL,
                 :token_hash,
                 :endereco_ip,
                 :user_agent,
                 :agora,
                 :agora,
                 :expira_em
-            )
+            FROM core.usuarios u
+            WHERE u.id = :usuario_id
+              AND u.status = 'ATIVO'
+            RETURNING id
         """)
 
         with db.engines["auth"].begin() as conn:
 
-            conn.execute(sql, {
+            resultado = conn.execute(sql, {
                 "usuario_id": usuario_id,
-                "tenant_id": tenant_id,
                 "token_hash": token_hash,
                 "endereco_ip": endereco_ip,
                 "user_agent": user_agent,
                 "agora": agora,
                 "expira_em": expira_em
-            })
+            }).scalar_one_or_none()
+
+            if resultado is None:
+                raise PermissionError(
+                    "Usuario indisponivel para autenticacao."
+                )
 
         return token
+
+    # ==================================================
+    # VALIDAR SESSAO
+    # ==================================================
 
     @classmethod
     def validar_sessao(cls, token):
@@ -85,15 +163,6 @@ class SessionService:
             return None
 
         token_hash = cls.gerar_hash_token(token)
-
-        timeout = current_app.config.get(
-            "SESSION_IDLE_TIMEOUT_MINUTES", 30
-        )
-
-        limite_inatividade = (
-            datetime.now(timezone.utc)
-            - timedelta(minutes=timeout)
-        )
 
         sql = text("""
             UPDATE core.sessoes AS s
@@ -107,15 +176,18 @@ class SessionService:
               AND u.status = 'ATIVO'
               AND (
                   s.tenant_id IS NULL
-                  OR EXISTS (
-                      SELECT 1
-                      FROM core.empresa_usuarios AS eu
-                      JOIN core.empresas AS e
-                        ON e.id = eu.tenant_id
-                      WHERE eu.usuario_id = s.usuario_id
-                        AND eu.tenant_id = s.tenant_id
-                        AND eu.ativo = TRUE
-                        AND e.status IN ('ATIVA', 'TESTE')
+                  OR (
+                      u.is_root = FALSE
+                      AND EXISTS (
+                          SELECT 1
+                          FROM core.empresa_usuarios AS eu
+                          JOIN core.empresas AS e
+                            ON e.id = eu.tenant_id
+                          WHERE eu.usuario_id = s.usuario_id
+                            AND eu.tenant_id = s.tenant_id
+                            AND eu.ativo = TRUE
+                            AND e.status IN ('ATIVA', 'TESTE')
+                      )
                   )
               )
             RETURNING
@@ -127,7 +199,6 @@ class SessionService:
 
         with db.engines["auth"].begin() as conn:
 
-            # Identifica o usuario da sessao para o RLS
             usuario_id = conn.execute(
                 text("""
                     SELECT usuario_id
@@ -140,23 +211,192 @@ class SessionService:
             if usuario_id is None:
                 return None
 
-            conn.execute(
-                text("""
-                    SELECT set_config(
-                        'app.usuario_id',
-                        :usuario_id,
-                        true
-                    )
-                """),
-                {"usuario_id": str(usuario_id)}
+            cls.definir_contexto_usuario(
+                conn,
+                usuario_id
             )
 
             resultado = conn.execute(sql, {
                 "token_hash": token_hash,
-                "limite": limite_inatividade
+                "limite": cls.limite_inatividade()
             }).mappings().first()
 
             return dict(resultado) if resultado else None
+
+    # ==================================================
+    # VINCULAR OU TROCAR TENANT
+    # ==================================================
+
+    @classmethod
+    def vincular_tenant(cls, token, tenant_id):
+
+        tenant_id = cls.normalizar_uuid(tenant_id)
+
+        if not token or tenant_id is None:
+            return None
+
+        token_hash = cls.gerar_hash_token(token)
+
+        with db.engines["auth"].begin() as conn:
+
+            usuario_id = conn.execute(
+                text("""
+                    SELECT usuario_id
+                    FROM core.sessoes
+                    WHERE token_hash = :token_hash
+                    FOR UPDATE
+                """),
+                {"token_hash": token_hash}
+            ).scalar_one_or_none()
+
+            if usuario_id is None:
+                return None
+
+            cls.definir_contexto_usuario(
+                conn,
+                usuario_id
+            )
+
+            resultado = conn.execute(
+                text("""
+                    UPDATE core.sessoes AS s
+                    SET
+                        tenant_id = :tenant_id,
+                        ultimo_acesso_em = NOW()
+                    FROM core.usuarios AS u
+                    WHERE s.usuario_id = u.id
+                      AND s.token_hash = :token_hash
+                      AND s.revogado_em IS NULL
+                      AND s.expira_em > NOW()
+                      AND s.ultimo_acesso_em > :limite
+                      AND u.status = 'ATIVO'
+                      AND u.is_root = FALSE
+
+                      AND (
+                          s.tenant_id IS NULL
+                          OR EXISTS (
+                              SELECT 1
+                              FROM core.empresa_usuarios eu
+                              JOIN core.empresas e
+                                ON e.id = eu.tenant_id
+                              WHERE eu.usuario_id = s.usuario_id
+                                AND eu.tenant_id = s.tenant_id
+                                AND eu.ativo = TRUE
+                                AND e.status IN ('ATIVA', 'TESTE')
+                          )
+                      )
+
+                      AND EXISTS (
+                          SELECT 1
+                          FROM core.empresa_usuarios eu
+                          JOIN core.empresas e
+                            ON e.id = eu.tenant_id
+                          WHERE eu.usuario_id = s.usuario_id
+                            AND eu.tenant_id = :tenant_id
+                            AND eu.ativo = TRUE
+                            AND e.status IN ('ATIVA', 'TESTE')
+                      )
+
+                    RETURNING
+                        s.id,
+                        s.usuario_id,
+                        s.tenant_id,
+                        s.expira_em
+                """),
+                {
+                    "tenant_id": tenant_id,
+                    "token_hash": token_hash,
+                    "limite": cls.limite_inatividade()
+                }
+            ).mappings().first()
+
+            return dict(resultado) if resultado else None
+
+    # ==================================================
+    # OBTER TENANT ATIVO
+    # ==================================================
+
+    @classmethod
+    def obter_tenant_ativo(cls, token):
+
+        sessao = cls.validar_sessao(token)
+
+        if sessao is None:
+            return None
+
+        return sessao["tenant_id"]
+
+    # ==================================================
+    # REMOVER TENANT DA SESSAO
+    # ==================================================
+
+    @classmethod
+    def remover_tenant(cls, token):
+
+        if not token:
+            return False
+
+        token_hash = cls.gerar_hash_token(token)
+
+        with db.engines["auth"].begin() as conn:
+
+            usuario_id = conn.execute(
+                text("""
+                    SELECT usuario_id
+                    FROM core.sessoes
+                    WHERE token_hash = :token_hash
+                    FOR UPDATE
+                """),
+                {"token_hash": token_hash}
+            ).scalar_one_or_none()
+
+            if usuario_id is None:
+                return False
+
+            cls.definir_contexto_usuario(
+                conn,
+                usuario_id
+            )
+
+            resultado = conn.execute(
+                text("""
+                    UPDATE core.sessoes AS s
+                    SET
+                        tenant_id = NULL,
+                        ultimo_acesso_em = NOW()
+                    FROM core.usuarios AS u
+                    WHERE s.usuario_id = u.id
+                      AND s.token_hash = :token_hash
+                      AND s.revogado_em IS NULL
+                      AND s.expira_em > NOW()
+                      AND s.ultimo_acesso_em > :limite
+                      AND u.status = 'ATIVO'
+                      AND u.is_root = FALSE
+                      AND (
+                          s.tenant_id IS NULL
+                          OR EXISTS (
+                              SELECT 1
+                              FROM core.empresa_usuarios eu
+                              JOIN core.empresas e
+                                ON e.id = eu.tenant_id
+                              WHERE eu.usuario_id = s.usuario_id
+                                AND eu.tenant_id = s.tenant_id
+                                AND eu.ativo = TRUE
+                                AND e.status IN ('ATIVA', 'TESTE')
+                          )
+                      )
+                """),
+                {
+                    "token_hash": token_hash,
+                    "limite": cls.limite_inatividade()
+                }
+            )
+
+            return resultado.rowcount > 0
+
+    # ==================================================
+    # REVOGAR SESSAO
+    # ==================================================
 
     @classmethod
     def revogar_sessao(cls, token, motivo="LOGOUT"):

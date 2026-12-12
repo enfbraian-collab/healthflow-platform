@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>HealthFlow | Administração</title>
+</head>
+
+<body>
+
+    <h1>HealthFlow — Administração Global</h1>
+
+    <h2>Bem-vindo, {{ usuario.nome }}</h2>
+
+    <p>Perfil: Root</p>
+
+    <p>Ambiente administrativo da plataforma.</p>
+
+    <form method="POST"
+          action="{{ url_for('auth.logout') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <button type="submit">
+            Encerrar sessão
+        </button>
+
+    </form>
+
+</body>
+
+</html>
