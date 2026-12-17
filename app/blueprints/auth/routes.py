@@ -11,7 +11,8 @@ from flask import (
     request,
     session,
     current_app,
-    make_response
+    make_response,
+    abort
 )
 
 from flask_login import (
@@ -26,7 +27,8 @@ from app.blueprints.auth import auth_bp
 from app.blueprints.auth.forms import (
     LoginForm,
     PasswordResetRequestForm,
-    PasswordResetForm
+    PasswordResetForm,
+    SelecionarEmpresaForm
 )
 
 from app.extensions import limiter
@@ -35,6 +37,7 @@ from app.services.auth.auth_service import AuthService
 from app.services.auth.session_service import SessionService
 from app.services.auth.password_reset_service import PasswordResetService
 from app.services.email import EmailService
+from app.services.tenant import TenantService
 
 
 # ==================================================
@@ -126,9 +129,86 @@ def login():
 @login_required
 def area_autenticada():
 
-    return render_template(
-        "auth/area_autenticada.html"
-    )
+    if not current_user.is_active:
+        abort(403)
+
+    if current_user.is_root:
+        return redirect(url_for("admin.dashboard"))
+
+    token = session.get("session_token")
+    sessao = SessionService.validar_sessao(token) if token else None
+    if sessao is None:
+        abort(401)
+    if str(sessao["usuario_id"]) != str(current_user.id):
+        abort(403)
+
+    empresas = TenantService.listar_empresas(current_user.id)
+    if not empresas:
+        if sessao["tenant_id"] is not None:
+            if not SessionService.remover_tenant(token):
+                abort(403)
+        return redirect(url_for("auth.acesso_indisponivel"))
+
+    if len(empresas) == 1:
+        empresa = empresas[0]
+        if sessao["tenant_id"] != empresa["tenant_id"]:
+            if SessionService.vincular_tenant(token, empresa["tenant_id"]) is None:
+                abort(403)
+        return redirect(url_for("cliente.dashboard"))
+
+    return redirect(url_for("auth.selecionar_empresa"))
+
+
+# ==================================================
+# SELECAO DE EMPRESA
+# ==================================================
+
+@auth_bp.route("/selecionar-empresa", methods=["GET", "POST"])
+@login_required
+def selecionar_empresa():
+    if not current_user.is_active or current_user.is_root:
+        abort(403)
+
+    token = session.get("session_token")
+    sessao = SessionService.validar_sessao(token) if token else None
+
+    if sessao is None:
+        abort(401)
+
+    if str(sessao["usuario_id"]) != str(current_user.id):
+        abort(403)
+
+    empresas = TenantService.listar_empresas(current_user.id)
+    if request.method == "GET" and not empresas:
+        return redirect(url_for("auth.area_autenticada"))
+    form = SelecionarEmpresaForm()
+
+    if request.method == "POST":
+        if not form.validate_on_submit():
+            abort(400)
+
+        empresa = TenantService.obter_empresa(
+            usuario_id=current_user.id,
+            tenant_id=form.tenant_id.data
+        )
+        if empresa is None:
+            abort(403)
+
+        sessao_vinculada = SessionService.vincular_tenant(
+            token, empresa["tenant_id"]
+        )
+        if sessao_vinculada is None:
+            abort(403)
+
+        return redirect(url_for("cliente.dashboard"), code=303)
+
+    response = make_response(render_template(
+        "auth/selecionar_empresa.html",
+        empresas=empresas,
+        form=form
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ==================================================
@@ -533,5 +613,34 @@ def redefinir_senha(token):
 
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
+
+    return response
+
+# ==================================================
+# ACESSO INDISPONIVEL
+# ==================================================
+
+@auth_bp.get("/acesso-indisponivel")
+@login_required
+def acesso_indisponivel():
+
+    if current_user.is_root:
+
+        return redirect(
+            url_for("admin.dashboard")
+        )
+
+    if TenantService.listar_empresas(current_user.id):
+        return redirect(url_for("auth.area_autenticada"))
+
+    response = make_response(
+        render_template(
+            "auth/acesso_indisponivel.html",
+            usuario=current_user
+        ),
+        403
+    )
+
+    response.headers["Cache-Control"] = "no-store"
 
     return response

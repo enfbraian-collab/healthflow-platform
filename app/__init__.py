@@ -68,10 +68,12 @@ def create_app(config_class=Config):
     from app.blueprints.main import main_bp
     from app.blueprints.auth import auth_bp
     from app.blueprints.admin import admin_bp
+    from app.blueprints.cliente import cliente_bp
 
     # Registro dos Blueprints
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(cliente_bp)
 
     return app

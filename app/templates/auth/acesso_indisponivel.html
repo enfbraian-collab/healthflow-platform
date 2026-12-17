@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Acesso indisponível | HealthFlow</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/auth/acesso_indisponivel.css') }}">
+
+</head>
+
+<body>
+
+    <main class="access-container">
+
+        <section class="access-card">
+
+            <header class="brand">
+
+                <h1>HealthFlow</h1>
+
+                <span>PLATFORM</span>
+
+            </header>
+
+            <div class="access-content">
+
+                <div class="warning-icon"
+                     aria-hidden="true">
+
+                    <svg width="36"
+                         height="36"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round">
+
+                        <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z"/>
+
+                        <path d="M12 8v4"/>
+
+                        <path d="M12 16h.01"/>
+
+                    </svg>
+
+                </div>
+
+                <h2>Acesso indisponível</h2>
+
+                <p class="description">
+
+                    Olá, {{ usuario.nome }}.
+
+                    Sua autenticação foi realizada com
+                    sucesso, porém você não possui um
+                    ambiente empresarial disponível
+                    neste momento.
+
+                </p>
+
+                <div class="information">
+
+                    <strong>Como proceder?</strong>
+
+                    <p>
+                        Entre em contato com o administrador
+                        responsável pela sua empresa para
+                        verificar suas permissões de acesso.
+                    </p>
+
+                </div>
+
+                <form method="POST"
+                      action="{{ url_for('auth.logout') }}">
+
+                    <input type="hidden"
+                           name="csrf_token"
+                           value="{{ csrf_token() }}">
+
+                    <button type="submit"
+                            class="logout-button">
+
+                        Encerrar sessão
+
+                    </button>
+
+                </form>
+
+            </div>
+
+            <footer class="footer">
+
+                HealthFlow Platform · Sua gestão. Conectada.
+
+            </footer>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>{{ empresa.nome_fantasia }} | HealthFlow</title>
+
+</head>
+
+<body>
+
+    <h1>{{ empresa.nome_fantasia }}</h1>
+
+    <h2>Bem-vindo, {{ usuario.nome }}</h2>
+
+    <hr>
+
+    <p>Empresa: {{ empresa.codigo }}</p>
+
+    <p>Perfil: {{ perfil.nome }}</p>
+
+    <p>Tenant: {{ empresa.tenant_id }}</p>
+
+    <p>Status: {{ empresa.status }}</p>
+
+    <p>Moeda: {{ empresa.moeda }}</p>
+
+    <p>Idioma: {{ empresa.idioma }}</p>
+
+    <p>Ambiente empresarial HealthFlow.</p>
+
+    <form method="POST"
+          action="{{ url_for('auth.logout') }}">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <button type="submit">
+            Encerrar sessão
+        </button>
+
+    </form>
+
+</body>
+
+</html>

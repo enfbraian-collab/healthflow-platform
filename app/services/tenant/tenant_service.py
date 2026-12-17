@@ -82,10 +82,42 @@ class TenantService:
                 }
             )
 
-            return [
+            empresas = [
                 dict(registro)
                 for registro in resultado.mappings().all()
             ]
+
+        # Validar perfis com a role APP e contexto RLS por transacao.
+        elegiveis = []
+        for empresa in empresas:
+            with db.engine.begin() as conn:
+                conn.execute(text("""
+                    SELECT set_config('app.tenant_id', :tenant_id, TRUE),
+                           set_config('app.usuario_id', :usuario_id, TRUE)
+                """), {
+                    "tenant_id": str(empresa["tenant_id"]),
+                    "usuario_id": str(usuario_id)
+                })
+                perfil = conn.execute(text("""
+                    SELECT p.id
+                    FROM core.empresa_usuarios eu
+                    JOIN core.perfis p ON p.id = eu.perfil_id
+                        AND p.tenant_id = eu.tenant_id
+                    JOIN core.empresas e ON e.id = eu.tenant_id
+                    WHERE eu.tenant_id = :tenant_id
+                      AND eu.usuario_id = :usuario_id
+                      AND eu.ativo = TRUE
+                      AND p.id = :perfil_id
+                      AND p.ativo = TRUE
+                      AND e.status IN ('ATIVA', 'TESTE')
+                """), {
+                    "tenant_id": empresa["tenant_id"],
+                    "usuario_id": usuario_id,
+                    "perfil_id": empresa["perfil_id"]
+                }).scalar_one_or_none()
+                if perfil is not None:
+                    elegiveis.append(empresa)
+        return elegiveis
 
     # ==================================================
     # OBTER EMPRESA ESPECIFICA

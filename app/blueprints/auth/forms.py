@@ -3,7 +3,8 @@ from flask_wtf import FlaskForm
 from wtforms import (
     StringField,
     PasswordField,
-    SubmitField
+    SubmitField,
+    HiddenField
 )
 
 from wtforms.validators import (
@@ -111,3 +112,13 @@ class PasswordResetForm(FlaskForm):
     submit = SubmitField(
         "Redefinir senha"
     )
+
+# ==================================================
+# SELECAO DE EMPRESA
+# ==================================================
+
+class SelecionarEmpresaForm(FlaskForm):
+    tenant_id = HiddenField(
+        validators=[DataRequired(), Length(min=36, max=36)]
+    )
+    submit = SubmitField("Acessar empresa")

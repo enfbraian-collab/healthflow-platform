@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Selecionar empresa | HealthFlow</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth/selecionar_empresa.css') }}">
+</head>
+<body>
+<main class="painel">
+    <header class="marca">HealthFlow <small>PLATFORM</small></header>
+    <h1>Selecione sua empresa</h1>
+    <p>Olá, {{ current_user.nome }}. Escolha o ambiente que deseja acessar.</p>
+    <p class="contador">{{ empresas|length }} empresa(s) disponível(is)</p>
+    <section class="empresas" aria-label="Empresas disponíveis">
+    {% for empresa in empresas %}
+        <form method="POST" action="{{ url_for('auth.selecionar_empresa') }}">
+            {{ form.csrf_token(id='csrf-' ~ loop.index) }}
+            <input type="hidden" name="tenant_id" value="{{ empresa.tenant_id }}">
+            <button class="empresa" type="submit">
+                <span class="sigla" aria-hidden="true">{{ empresa.nome_fantasia[:1]|upper }}</span>
+                <span class="dados">
+                    <strong>{{ empresa.nome_fantasia }}</strong>
+                    <span>{{ empresa.codigo }}</span>
+                    {% if empresa.status == 'TESTE' %}<small>Ambiente de teste</small>{% endif %}
+                </span>
+                <span aria-hidden="true">›</span>
+            </button>
+        </form>
+    {% else %}
+        <p class="aviso">Nenhuma empresa disponível. Entre em contato com o administrador.</p>
+    {% endfor %}
+    </section>
+    <form class="saida" method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Encerrar sessão</button>
+    </form>
+    <footer>HealthFlow Platform · Sua gestão. Conectada.</footer>
+</main>
+</body>
+</html>
