@@ -4,14 +4,15 @@ from sqlalchemy import text
 from app.blueprints.main import main_bp
 from app.extensions import db
 
+from flask import redirect, url_for
+from flask_login import current_user
 
 @main_bp.get("/")
 def index():
-    return jsonify({
-        "application": current_app.config["APP_NAME"],
-        "status": "online",
-        "version": "0.1.0"
-    })
+    if current_user.is_authenticated:
+        return redirect(url_for("auth.area_autenticada"))
+
+    return redirect(url_for("auth.login"))
 
 
 @main_bp.get("/health")

@@ -64,6 +64,7 @@ class PasswordResetService:
                 return None
 
             usuario_id = usuario["id"]
+            agora = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
 
             # Limitar solicitacoes por usuario
             quantidade = conn.execute(
@@ -72,9 +73,9 @@ class PasswordResetService:
                     FROM core.tokens_recuperacao
                     WHERE usuario_id = :usuario_id
                       AND criado_em >=
-                          NOW() - INTERVAL '1 hour'
+                          :agora - INTERVAL '1 hour'
                 """),
-                {"usuario_id": usuario_id}
+                {"usuario_id": usuario_id, "agora": agora}
             ).scalar_one()
 
             if quantidade >= 3:
@@ -84,12 +85,12 @@ class PasswordResetService:
             conn.execute(
                 text("""
                     UPDATE core.tokens_recuperacao
-                    SET revogado_em = NOW()
+                    SET revogado_em = :agora
                     WHERE usuario_id = :usuario_id
                       AND utilizado_em IS NULL
                       AND revogado_em IS NULL
                 """),
-                {"usuario_id": usuario_id}
+                {"usuario_id": usuario_id, "agora": agora}
             )
 
             token = cls.gerar_token()
@@ -101,13 +102,15 @@ class PasswordResetService:
                     INSERT INTO core.tokens_recuperacao (
                         usuario_id,
                         token_hash,
+                        criado_em,
                         expira_em,
                         endereco_ip
                     )
                     VALUES (
                         :usuario_id,
                         :token_hash,
-                        NOW() + (
+                        :agora,
+                        :agora + (
                             :validade * INTERVAL '1 minute'
                         ),
                         :endereco_ip
@@ -117,6 +120,7 @@ class PasswordResetService:
                     "usuario_id": usuario_id,
                     "token_hash": token_hash,
                     "validade": validade,
+                    "agora": agora,
                     "endereco_ip": endereco_ip
                 }
             )
@@ -152,7 +156,7 @@ class PasswordResetService:
                     WHERE t.token_hash = :token_hash
                       AND t.utilizado_em IS NULL
                       AND t.revogado_em IS NULL
-                      AND t.expira_em > NOW()
+                      AND t.expira_em > clock_timestamp()
                       AND u.status = 'ATIVO'
                       AND u.is_root = FALSE
                       AND u.email_verificado = TRUE
@@ -224,18 +228,20 @@ class PasswordResetService:
             if usuario is None:
                 return False
 
+            agora = conn.execute(text("SELECT clock_timestamp()")).scalar_one()
+
             # Consumir token de forma atomica
             resultado = conn.execute(
                 text("""
                     UPDATE core.tokens_recuperacao
-                    SET utilizado_em = clock_timestamp()
+                    SET utilizado_em = :agora
                     WHERE token_hash = :token_hash
                       AND utilizado_em IS NULL
                       AND revogado_em IS NULL
-                      AND expira_em > clock_timestamp()
+                      AND expira_em > :agora
                     RETURNING id
                 """),
-                {"token_hash": token_hash}
+                {"token_hash": token_hash, "agora": agora}
             ).first()
 
             if resultado is None:
@@ -247,7 +253,7 @@ class PasswordResetService:
                     UPDATE core.usuarios
                     SET
                         senha_hash = :senha_hash,
-                        senha_alterada_em = NOW(),
+                        senha_alterada_em = clock_timestamp(),
                         alterar_senha = FALSE,
                         tentativas_falhas = 0,
                         bloqueado_ate = NULL
@@ -263,20 +269,19 @@ class PasswordResetService:
             conn.execute(
                 text("""
                     UPDATE core.tokens_recuperacao
-                    SET revogado_em = NOW()
+                    SET revogado_em = clock_timestamp()
                     WHERE usuario_id = :usuario_id
                       AND utilizado_em IS NULL
                       AND revogado_em IS NULL
                 """),
                 {"usuario_id": usuario_id}
             )
-
             # Revogar sessoes existentes
             conn.execute(
                 text("""
                     UPDATE core.sessoes
                     SET
-                        revogado_em = NOW(),
+                        revogado_em = clock_timestamp(),
                         motivo_revogacao = 'RESET_SENHA'
                     WHERE usuario_id = :usuario_id
                       AND revogado_em IS NULL

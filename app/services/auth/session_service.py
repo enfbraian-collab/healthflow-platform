@@ -2,7 +2,6 @@ import hashlib
 import secrets
 
 from uuid import UUID
-from datetime import datetime, timedelta, timezone
 
 from flask import current_app
 from sqlalchemy import text
@@ -59,14 +58,10 @@ class SessionService:
 
     @staticmethod
     def limite_inatividade():
-
-        timeout = current_app.config.get(
-            "SESSION_IDLE_TIMEOUT_MINUTES", 30
-        )
-
-        return (
-            datetime.now(timezone.utc)
-            - timedelta(minutes=timeout)
+        return int(
+            current_app.config.get(
+                "SESSION_IDLE_TIMEOUT_MINUTES", 30
+            )
         )
 
     # ==================================================
@@ -79,7 +74,8 @@ class SessionService:
         usuario_id,
         tenant_id=None,
         endereco_ip=None,
-        user_agent=None
+        user_agent=None,
+        credencial_autenticada_em=None
     ):
 
         usuario_id = cls.normalizar_uuid(usuario_id)
@@ -100,13 +96,7 @@ class SessionService:
         token = cls.gerar_token()
         token_hash = cls.gerar_hash_token(token)
 
-        agora = datetime.now(timezone.utc)
-
-        expira_em = agora + timedelta(
-            minutes=current_app.config.get(
-                "SESSION_LIFETIME_MINUTES", 480
-            )
-        )
+        duracao = int(current_app.config.get("SESSION_LIFETIME_MINUTES", 480))
 
         sql = text("""
             INSERT INTO core.sessoes (
@@ -125,9 +115,9 @@ class SessionService:
                 :token_hash,
                 :endereco_ip,
                 :user_agent,
-                :agora,
-                :agora,
-                :expira_em
+                statement_timestamp(),
+                statement_timestamp(),
+                statement_timestamp() + make_interval(mins => :duracao)
             FROM core.usuarios u
             WHERE u.id = :usuario_id
               AND u.status = 'ATIVO'
@@ -136,13 +126,26 @@ class SessionService:
 
         with db.engines["auth"].begin() as conn:
 
+            # Mesma ordem de bloqueio da redefinicao de senha: usuario primeiro.
+            usuario = conn.execute(text("""
+                SELECT senha_alterada_em
+                FROM core.usuarios
+                WHERE id = :usuario_id AND status = 'ATIVO'
+                FOR UPDATE
+            """), {"usuario_id": usuario_id}).mappings().first()
+
+            if usuario is None or (
+                credencial_autenticada_em is not None
+                and usuario["senha_alterada_em"] != credencial_autenticada_em
+            ):
+                raise PermissionError("Credencial indisponivel para autenticacao.")
+
             resultado = conn.execute(sql, {
                 "usuario_id": usuario_id,
                 "token_hash": token_hash,
                 "endereco_ip": endereco_ip,
                 "user_agent": user_agent,
-                "agora": agora,
-                "expira_em": expira_em
+                "duracao": duracao
             }).scalar_one_or_none()
 
             if resultado is None:
@@ -166,13 +169,14 @@ class SessionService:
 
         sql = text("""
             UPDATE core.sessoes AS s
-            SET ultimo_acesso_em = NOW()
+            SET ultimo_acesso_em = statement_timestamp()
             FROM core.usuarios AS u
             WHERE s.usuario_id = u.id
               AND s.token_hash = :token_hash
               AND s.revogado_em IS NULL
-              AND s.expira_em > NOW()
-              AND s.ultimo_acesso_em > :limite
+              AND s.expira_em > statement_timestamp()
+              AND s.ultimo_acesso_em >
+                 statement_timestamp() - make_interval(mins => :limite)
               AND u.status = 'ATIVO'
               AND (
                   s.tenant_id IS NULL
@@ -204,6 +208,7 @@ class SessionService:
                     SELECT usuario_id
                     FROM core.sessoes
                     WHERE token_hash = :token_hash
+                    FOR UPDATE
                 """),
                 {"token_hash": token_hash}
             ).scalar_one_or_none()
@@ -262,13 +267,13 @@ class SessionService:
                     UPDATE core.sessoes AS s
                     SET
                         tenant_id = :tenant_id,
-                        ultimo_acesso_em = NOW()
+                        ultimo_acesso_em = statement_timestamp()
                     FROM core.usuarios AS u
                     WHERE s.usuario_id = u.id
                       AND s.token_hash = :token_hash
                       AND s.revogado_em IS NULL
-                      AND s.expira_em > NOW()
-                      AND s.ultimo_acesso_em > :limite
+                      AND s.expira_em > statement_timestamp()
+                      AND s.ultimo_acesso_em > statement_timestamp() - make_interval(mins => :limite)
                       AND u.status = 'ATIVO'
                       AND u.is_root = FALSE
 
@@ -363,13 +368,13 @@ class SessionService:
                     UPDATE core.sessoes AS s
                     SET
                         tenant_id = NULL,
-                        ultimo_acesso_em = NOW()
+                        ultimo_acesso_em = statement_timestamp()
                     FROM core.usuarios AS u
                     WHERE s.usuario_id = u.id
                       AND s.token_hash = :token_hash
                       AND s.revogado_em IS NULL
-                      AND s.expira_em > NOW()
-                      AND s.ultimo_acesso_em > :limite
+                      AND s.expira_em > statement_timestamp()
+                      AND s.ultimo_acesso_em > statement_timestamp() - make_interval(mins => :limite)
                       AND u.status = 'ATIVO'
                       AND u.is_root = FALSE
                       AND (
@@ -407,7 +412,7 @@ class SessionService:
         sql = text("""
             UPDATE core.sessoes
             SET
-                revogado_em = NOW(),
+                revogado_em = statement_timestamp(),
                 motivo_revogacao = :motivo
             WHERE token_hash = :token_hash
               AND revogado_em IS NULL
@@ -415,8 +420,15 @@ class SessionService:
 
         with db.engines["auth"].begin() as conn:
 
+            token_hash = cls.gerar_hash_token(token)
+            conn.execute(text("""
+                SELECT id FROM core.sessoes
+                WHERE token_hash = :token_hash
+                FOR UPDATE
+            """), {"token_hash": token_hash}).first()
+
             resultado = conn.execute(sql, {
-                "token_hash": cls.gerar_hash_token(token),
+                "token_hash": token_hash,
                 "motivo": motivo
             })
 

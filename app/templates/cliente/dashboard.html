@@ -1,52 +1,8 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-
-<head>
-
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>{{ empresa.nome_fantasia }} | HealthFlow</title>
-
-</head>
-
-<body>
-
-    <h1>{{ empresa.nome_fantasia }}</h1>
-
-    <h2>Bem-vindo, {{ usuario.nome }}</h2>
-
-    <hr>
-
-    <p>Empresa: {{ empresa.codigo }}</p>
-
-    <p>Perfil: {{ perfil.nome }}</p>
-
-    <p>Tenant: {{ empresa.tenant_id }}</p>
-
-    <p>Status: {{ empresa.status }}</p>
-
-    <p>Moeda: {{ empresa.moeda }}</p>
-
-    <p>Idioma: {{ empresa.idioma }}</p>
-
-    <p>Ambiente empresarial HealthFlow.</p>
-
-    <form method="POST"
-          action="{{ url_for('auth.logout') }}">
-
-        <input type="hidden"
-               name="csrf_token"
-               value="{{ csrf_token() }}">
-
-        <button type="submit">
-            Encerrar sessão
-        </button>
-
-    </form>
-
-</body>
-
-</html>
+{% set ar = empresa.codigo == "HF-0001" and empresa.status == "TESTE" %}<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{ "Ar de Brincar" if ar else empresa.nome_fantasia }} | HealthFlow</title><link rel="stylesheet" href="{{ url_for('static', filename='css/cliente/dashboard.css') }}"></head><body{% if ar %} class="ar-demo"{% endif %}><script>window.arDemo={{ ar|tojson }};</script>
+<aside id="sidebar"><div class="brand">Health<span>Flow</span><small>PLATFORM</small></div><div class="company">{% if ar %}<img class="ar-logo" src="{{ url_for('static',filename='img/ar-de-brincar.webp') }}" alt="Ar de Brincar">{% endif %}{{ "Ar de Brincar" if ar else empresa.nome_fantasia }}<small>{{ empresa.codigo }} · {{ perfil.nome }}</small></div><nav><small>ESPAÇO DE TRABALHO</small><a class="{{ 'active' if ativo == 'dashboard' }}" href="{{ url_for('cliente.dashboard') }}">▦ &nbsp; Visão geral</a>{% if empresa.status == 'TESTE' %}{% for key, nome in modulos.items() %}<a class="{{ 'active' if ativo == key }}" href="{{ url_for('cliente.demonstracao', modulo=key) }}">{{ ['◎','◇','▤','▥','▦','↗','⚙'][loop.index0] }} &nbsp; {{ nome }}</a>{% endfor %}{% endif %}</nav><div class="bottom"><a href="{{ url_for('auth.area_autenticada') }}">Trocar empresa</a><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Encerrar sessão</button></form></div></aside>
+<main><header><button id="menu" aria-label="Alternar menu" aria-expanded="false">☰</button><span>Workspace / {{ modulos.get(ativo, 'Visão geral') }}</span><div class="user"><b>{{ usuario.nome }}</b><small>{{ perfil.nome }}</small></div></header><section class="content">
+{% if empresa.status == 'TESTE' %}<div class="notice">AMBIENTE DEMONSTRATIVO · Clientes, eventos, custos e indicadores são ilustrativos. {% if ar %}Preços de locação fornecidos pela empresa.{% endif %}</div>{% endif %}
+{% if ativo == 'dashboard' %}<div class="intro"><div><p class="eyebrow">{{ "LOCAÇÃO PREMIUM · FESTAS E EVENTOS" if ar else "GESTÃO EMPRESARIAL" }}</p><h1>Visão geral</h1><p>Bem-vindo, {{ usuario.nome }}. Acompanhe seu negócio em um só lugar.</p></div>{% if empresa.status == 'TESTE' %}<a class="primary" href="{{ url_for('cliente.demonstracao', modulo='comercial') }}">Ver orçamentos →</a>{% endif %}</div>
+{% if empresa.status == 'TESTE' %}<div class="metrics">{% for label, value, detail in [('Faturamento','R$ 28.450','Dezembro · exemplo'),('Despesas','R$ 12.380','Dezembro · exemplo'),('Resultado','R$ 16.070','Margem de 56,5%'),('Orçamentos pendentes','08','Aguardando aprovação')] %}<article><small>{{ label }}</small><strong>{{ value }}</strong><p>{{ detail }}</p></article>{% endfor %}</div><div class="panels"><article><h2>Desempenho financeiro</h2><p>Receitas e despesas · R$ mil</p><div class="legend"><span>● Receitas</span> <span>● Despesas</span></div><div class="chart">{% for mes,r,d in [('Jul',48,28),('Ago',62,32),('Set',55,30),('Out',76,42),('Nov',84,38),('Dez',95,41)] %}<div class="month"><div class="bars"><i style="height:{{ r }}%"></i><i style="height:{{ d }}%"></i></div><small>{{ mes }}</small></div>{% endfor %}</div></article><article><h2>Funil comercial</h2><p>Orçamentos do mês · exemplo</p>{% for nome,n,w in [('Enviados',24,100),('Em negociação',12,50),('Aprovados',9,37.5),('Pendentes',8,33.3)] %}<div class="funnel"><span>{{ nome }}</span><b>{{ n }}</b><div><i style="width:{{ w }}%"></i></div></div>{% endfor %}</article></div><article class="events"><h2>Próximos eventos</h2><div class="tablewrap"><table><thead><tr><th>Data</th><th>Evento</th><th>Produto</th><th>Status</th></tr></thead><tbody>{% for data,nome,produto,status in [('20/12','Aniversário infantil','Castelo inflável','Confirmado'),('23/12','Confraternização','Tobogã gigante','Em negociação'),('27/12','Festa familiar','Circuito de aventura','Confirmado')] %}<tr><td>{{ data }}</td><td>{{ nome }}</td><td>{{ {"Castelo inflável":"Castelo Aurora","Tobogã gigante":"Bubble Jump","Circuito de aventura":"Reino de Brincar"}.get(produto,produto) if ar else produto }}</td><td><span class="pill">{{ status }}</span></td></tr>{% endfor %}</tbody></table></div></article>{% else %}<article><h2>Seu ambiente empresarial</h2><p>Os indicadores reais serão disponibilizados após a integração dos módulos.</p></article>{% endif %}
+{% elif ativo == "crm" %}{% include "cliente/crm.html" %}{% elif ativo == "catalogo" %}{% include "cliente/catalogo.html" %}{% elif ativo == "comercial" %}{% include "cliente/comercial.html" %}{% elif ativo == "financeiro" %}{% include "cliente/financeiro.html" %}{% elif ativo in ("agenda", "operacional") %}{% include "cliente/agenda.html" %}{% else %}<div class="intro"><div><p class="eyebrow">GESTÃO EMPRESARIAL</p><h1>{{ modulos[ativo] }}</h1><p>Prévia da estrutura do módulo.</p></div></div><article><h2>Módulo em construção</h2><p>Esta página já está integrada à navegação. A interface funcional será implementada na próxima entrega.</p><a class="primary" href="{{ url_for('cliente.dashboard') }}">Voltar ao dashboard</a></article>{% endif %}
+</section></main><script src="{{ url_for('static', filename='js/cliente_dashboard.js') }}"></script></body></html>

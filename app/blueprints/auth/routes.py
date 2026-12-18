@@ -85,12 +85,21 @@ def login():
 
         session.clear()
 
-        token = SessionService.criar_sessao(
-            usuario_id=usuario.id,
-            tenant_id=None,
-            endereco_ip=request.remote_addr,
-            user_agent=str(request.user_agent)[:500]
-        )
+        try:
+            token = SessionService.criar_sessao(
+                usuario_id=usuario.id,
+                tenant_id=None,
+                endereco_ip=request.remote_addr,
+                user_agent=str(request.user_agent)[:500],
+                credencial_autenticada_em=usuario.credencial_autenticada_em
+            )
+        except PermissionError:
+            session.clear()
+            flash(
+                "Credenciais alteradas ou acesso indisponível. Realize o login novamente.",
+                "warning"
+            )
+            return redirect(url_for("auth.login"))
 
         session["session_token"] = token
         session.permanent = True
